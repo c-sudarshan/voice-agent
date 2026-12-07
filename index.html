@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Q&amp;A Agent</title>
+<script>
+try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #eef1f8;
+    --text: #172033;
+    --muted: #6b7690;
+    --border: #e1e6f0;
+    --accent: #4f46e5;
+    --accent-soft: #e9e8fd;
+    --danger: #dc2626;
+    --danger-soft: #fdecec;
+    --shadow: 0 8px 30px rgba(23, 32, 51, .08);
+  }
+
+  a.btn { text-decoration: none; }
+  
+    @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1220;
+      --surface: #171c2e;
+      --surface-2: #1f2540;
+      --text: #e8ecf8;
+      --muted: #94a0bd;
+      --border: #2a3150;
+      --accent: #7c85ff;
+      --accent-soft: #232a55;
+      --danger: #f87171;
+      --danger-soft: #3a1e24;
+      --shadow: 0 8px 30px rgba(0, 0, 0, .35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1220;
+    --surface: #171c2e;
+    --surface-2: #1f2540;
+    --text: #e8ecf8;
+    --muted: #94a0bd;
+    --border: #2a3150;
+    --accent: #7c85ff;
+    --accent-soft: #232a55;
+    --danger: #f87171;
+    --danger-soft: #3a1e24;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+  .theme-switch { margin-left: auto; display: flex; gap: 2px; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+  .theme-switch button { border: 0; background: none; cursor: pointer; padding: 6px 10px; border-radius: 9px; font-size: 1rem; }
+  .theme-switch button.active { background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.55;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 16px 60px; }
+
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), #8b5cf6); color: #fff; font-size: 20px;
+  }
+  h1 { font-size: 1.25rem; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: var(--shadow); padding: 22px;
+  }
+
+  /* mic */
+  .mic-area { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 14px; }
+  #micBtn {
+    width: 84px; height: 84px; border-radius: 50%; border: 0; cursor: pointer; font-size: 32px; color: #fff;
+    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+    box-shadow: 0 10px 24px rgba(79, 70, 229, .35); transition: transform .15s;
+  }
+  #micBtn:hover:not(:disabled) { transform: scale(1.05); }
+  #micBtn.recording { background: var(--danger); box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 20px rgba(220, 38, 38, 0); } 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); } }
+  #micLabel { color: var(--muted); font-size: .9rem; }
+  @media (prefers-reduced-motion: reduce) { #micBtn.recording { animation: none; } }
+
+  .divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .8rem; margin: 6px 0 14px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+  .ask-row { display: flex; gap: 8px; }
+  #textInput {
+    flex: 1; min-width: 0; padding: 12px 14px; font-size: 1rem; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; outline: none;
+  }
+  #textInput:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn {
+    border: 0; border-radius: 12px; padding: 0 18px; font-size: .95rem; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+  .btn:disabled, #micBtn:disabled { opacity: .5; cursor: wait; }
+  .btn.ghost { background: var(--surface-2); color: var(--text); font-weight: 500; padding: 9px 14px; }
+
+  .tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .toggle { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+  #fileInput { display: none; }
+
+  #status { display: none; align-items: center; gap: 10px; margin-top: 16px; color: var(--muted); font-size: .92rem; }
+  #status.on { display: flex; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #error {
+    display: none; margin-top: 16px; padding: 10px 14px; border-radius: 12px;
+    background: var(--danger-soft); color: var(--danger); font-size: .92rem;
+  }
+  #error.on { display: block; }
+
+  /* result */
+  #result { margin-top: 18px; display: grid; gap: 10px; }
+  #result[hidden] { display: none; }
+  .bubble { padding: 12px 16px; border-radius: 16px; max-width: 92%; }
+  .bubble .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7; margin-bottom: 2px; }
+  .bubble.you { background: var(--accent-soft); justify-self: end; border-bottom-right-radius: 4px; }
+  .bubble.bot { background: var(--surface-2); border: 1px solid var(--border); justify-self: start; border-bottom-left-radius: 4px; font-size: 1.05rem; }
+
+  /* history */
+  .history-head { display: flex; justify-content: space-between; align-items: center; margin: 30px 2px 10px; }
+  .history-head h2 { font-size: 1rem; margin: 0; }
+  #clearBtn { color: var(--danger); }
+  #clearBtn[hidden] { display: none; }
+  .item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .item .q { font-weight: 600; }
+  .item .a { color: var(--muted); margin-top: 2px; }
+  .item .a.failed { color: var(--danger); }
+  .item .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: .78rem; color: var(--muted); }
+  .item .del { background: none; border: 0; color: var(--danger); cursor: pointer; font-size: .8rem; padding: 2px 6px; border-radius: 6px; }
+  .item .del:hover { background: var(--danger-soft); }
+  .empty { text-align: center; color: var(--muted); padding: 24px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">🎙</div>
+    <div>
+      <h1>Voice Q&amp;A Agent</h1>
+      <p>Ask by voice or text, like “What’s the weather today?”</p>
+    </div>
+      <div class="theme-switch" role="group" aria-label="Theme">
+      <button data-theme-choice="auto" title="Match device" aria-label="Match device theme">🖥</button>
+      <button data-theme-choice="light" title="Light" aria-label="Light theme">☀️</button>
+      <button data-theme-choice="dark" title="Dark" aria-label="Dark theme">🌙</button>
+    </div>
+      <button class="btn ghost" id="logoutBtn" hidden>Log out</button>
+      <a class="btn ghost" id="adminLink" href="/admin" hidden>Users</a>
+  </header>
+
+  <main class="panel">
+    <div class="mic-area">
+      <button id="micBtn" aria-label="Start recording">🎤</button>
+      <div id="micLabel">Tap to speak</div>
+    </div>
+
+    <div class="divider">or type a question</div>
+
+    <div class="ask-row">
+      <input type="text" id="textInput" placeholder="Type your question…" maxlength="1000">
+      <button class="btn" id="sendBtn">Ask</button>
+    </div>
+
+    <div class="tools">
+      <label class="toggle"><input type="checkbox" id="speakToggle"> Read answers aloud</label>
+      <label class="btn ghost" for="fileInput" id="uploadLabel">📁 Upload audio</label>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+
+    <div id="status"><span class="spinner"></span><span id="statusText"></span></div>
+    <div id="error" role="alert"></div>
+
+    <div id="result" hidden>
+      <div class="bubble you"><div class="label">You said</div><div id="transcript"></div></div>
+      <div class="bubble bot"><div class="label">Answer</div><div id="answer"></div></div>
+    </div>
+  </main>
+
+  <div class="history-head">
+    <h2>Recent questions</h2>
+    <button class="btn ghost" id="clearBtn">🗑 Clear history</button>
+  </div>
+  <div id="history"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let recorder = null, chunks = [];
+
+function setBusy(busy, msg = "") {
+  ["micBtn", "sendBtn", "fileInput"].forEach(id => $(id).disabled = busy);
+  $("status").classList.toggle("on", busy);
+  $("statusText").textContent = msg;
+}
+
+function showError(msg) {
+  $("error").textContent = msg || "";
+  $("error").classList.toggle("on", !!msg);
+}
+
+function showResult(data) {
+  $("result").hidden = false;
+  $("transcript").textContent = data.transcript;
+  $("answer").textContent = data.answer;
+  if ($("speakToggle").checked && "speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(data.answer);
+    if (data.language) u.lang = data.language;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+  loadHistory();
+}
+
+async function call(url, options) {
+  showError("");
+  try {
+    const res = await fetch(url, options);
+      if (res.status === 401) { window.location.href = "/login"; return null; }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || `Request failed (${res.status})`);
+    return body;
+  } catch (e) {
+    showError(e.message);
+    return null;
+  }
+}
+
+async function sendAudio(blob, name) {
+  setBusy(true, "Transcribing and thinking…");
+  const form = new FormData();
+  form.append("audio", blob, name);
+  const data = await call("/api/ask-audio", { method: "POST", body: form });
+  setBusy(false);
+  if (data) showResult(data);
+}
+
+async function sendText(text) {
+  setBusy(true, "Thinking…");
+  const data = await call("/api/ask-text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: text }),
+  });
+  setBusy(false);
+  if (data) { showResult(data); $("textInput").value = ""; }
+}
+
+function resetMic() {
+  $("micBtn").textContent = "🎤";
+  $("micBtn").classList.remove("recording");
+  $("micBtn").setAttribute("aria-label", "Start recording");
+  $("micLabel").textContent = "Tap to speak";
+}
+
+$("micBtn").onclick = async () => {
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    showError("Microphone access was blocked. Allow it in your browser, or upload an audio file instead.");
+    return;
+  }
+  chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    resetMic();
+    sendAudio(new Blob(chunks, { type: recorder.mimeType }), "recording.webm");
+  };
+  recorder.start();
+  $("micBtn").textContent = "⏹";
+  $("micBtn").classList.add("recording");
+  $("micBtn").setAttribute("aria-label", "Stop and send");
+  $("micLabel").textContent = "Listening… tap to stop and send";
+};
+
+$("fileInput").onchange = e => {
+  const file = e.target.files[0];
+  if (file) sendAudio(file, file.name);
+  e.target.value = "";
+};
+
+$("sendBtn").onclick = () => { const t = $("textInput").value.trim(); if (t) sendText(t); };
+$("textInput").onkeydown = e => { if (e.key === "Enter") $("sendBtn").click(); };
+
+function timeLabel(sqlUtc) {
+  // SQLite stores UTC as "YYYY-MM-DD HH:MM:SS"
+  const d = new Date(sqlUtc.replace(" ", "T") + "Z");
+  return isNaN(d) ? "" : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+async function loadHistory() {
+  const rows = await call("/api/history?limit=10");
+  const box = $("history");
+  box.replaceChildren();
+  $("clearBtn").hidden = !(rows && rows.length);
+  if (rows && !rows.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No history yet. Ask your first question above.";
+    box.append(empty);
+  }
+  (rows || []).forEach(r => {
+    const item = document.createElement("div");
+    item.className = "item";
+    const q = document.createElement("div"); q.className = "q"; q.textContent = r.transcript;
+    const a = document.createElement("div");
+    a.className = "a" + (r.answer ? "" : " failed");
+    a.textContent = r.answer || "Failed: " + (r.error || "unknown error");
+    const meta = document.createElement("div"); meta.className = "meta";
+    const when = document.createElement("span");
+    when.textContent = [r.source === "audio" ? "🎤 voice" : "⌨ text", timeLabel(r.created_at)].filter(Boolean).join(" · ");
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "Delete"; del.onclick = () => deleteOne(r.id);
+    meta.append(when, del);
+    item.append(q, a, meta);
+    box.append(item);
+  });
+}
+
+async function deleteOne(id) {
+  if (!confirm("Delete this entry?")) return;
+  await call("/api/history/" + id, { method: "DELETE" });
+  loadHistory();
+}
+
+$("clearBtn").onclick = async () => {
+  if (!confirm("Delete ALL history? This cannot be undone.")) return;
+  await call("/api/history", { method: "DELETE" });
+  $("result").hidden = true;
+  loadHistory();
+};
+
+
+function applyTheme(choice) {
+  if (choice === "light" || choice === "dark") document.documentElement.dataset.theme = choice;
+  else delete document.documentElement.dataset.theme;
+  document.querySelectorAll("[data-theme-choice]").forEach(b =>
+    b.classList.toggle("active", b.dataset.themeChoice === (choice === "light" || choice === "dark" ? choice : "auto")));
+}
+let savedTheme = "auto";
+try { savedTheme = localStorage.getItem("theme") || "auto"; } catch (e) {}
+applyTheme(savedTheme);
+document.querySelectorAll("[data-theme-choice]").forEach(b => b.onclick = () => {
+  applyTheme(b.dataset.themeChoice);
+  try { localStorage.setItem("theme", b.dataset.themeChoice); } catch (e) {}
+});
+
+fetch("/api/me").then(r => r.json()).then(me => {
+  $("logoutBtn").hidden = !me.login_required;
+  $("logoutBtn").textContent = "Log out (" + me.username + ")";
+  $("adminLink").hidden = !(me.login_required && me.is_admin);
+}).catch(() => {});
+
+$("logoutBtn").onclick = async () => {
+  await fetch("/api/logout", { method: "POST" });
+  window.location.href = "/login";
+};
+
+loadHistory();
+</script>
+</body>
+</html>

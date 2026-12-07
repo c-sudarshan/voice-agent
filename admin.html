@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users · Voice Q&amp;A Agent</title>
+<script>
+try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f4f6fb; --surface: #ffffff; --surface-2: #eef1f8; --text: #172033; --muted: #6b7690;
+    --border: #e1e6f0; --accent: #4f46e5; --accent-soft: #e9e8fd; --danger: #dc2626; --danger-soft: #fdecec; --ok: #15803d; --ok-soft: #e6f6ec;
+    --shadow: 0 8px 30px rgba(23, 32, 51, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1220; --surface: #171c2e; --surface-2: #1f2540; --text: #e8ecf8; --muted: #94a0bd;
+      --border: #2a3150; --accent: #7c85ff; --accent-soft: #232a55; --danger: #f87171; --danger-soft: #3a1e24; --ok: #4ade80; --ok-soft: #173326;
+      --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1220; --surface: #171c2e; --surface-2: #1f2540; --text: #e8ecf8; --muted: #94a0bd;
+    --border: #2a3150; --accent: #7c85ff; --accent-soft: #232a55; --danger: #f87171; --danger-soft: #3a1e24; --ok: #4ade80; --ok-soft: #173326;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 16px 60px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); padding: 20px; margin-bottom: 20px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  input { width: 100%; padding: 11px 13px; font-size: 1rem; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn { border: 0; border-radius: 12px; padding: 10px 16px; font-size: .95rem; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; text-decoration: none; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btn.ghost { background: var(--surface-2); color: var(--text); font-weight: 500; }
+  .btn.small { padding: 5px 10px; font-size: .8rem; }
+  .btn.danger { background: var(--danger-soft); color: var(--danger); }
+  .hint { color: var(--muted); font-size: .82rem; margin: 8px 0 0; }
+  #msg { display: none; margin-bottom: 16px; padding: 10px 14px; border-radius: 12px; font-size: .92rem; }
+  #msg.on { display: block; }
+  #msg.error { background: var(--danger-soft); color: var(--danger); }
+  #msg.ok { background: var(--ok-soft); color: var(--ok); }
+  .user { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--border); }
+  .user:first-of-type { border-top: 0; }
+  .user .name { font-weight: 600; flex: 1; min-width: 120px; }
+  .user .meta { color: var(--muted); font-size: .8rem; }
+  .empty { color: var(--muted); padding: 8px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Users</h1>
+      <p>Create and manage who can sign in.</p>
+    </div>
+    <a class="btn ghost" href="/" style="margin-left:auto">← Back to app</a>
+  </header>
+
+  <div id="msg" role="alert"></div>
+
+  <section class="panel">
+    <h2>Add a user</h2>
+    <form class="grid" id="addForm">
+      <input id="newName" placeholder="Username" autocomplete="off" required>
+      <input id="newPass" type="password" placeholder="Password (8+ characters)" autocomplete="new-password" required>
+      <button class="btn" type="submit" id="addBtn">Add user</button>
+    </form>
+    <p class="hint">Usernames: 3 to 32 letters, numbers, dot, dash or underscore. Each user sees only their own history.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Users</h2>
+    <div id="list"></div>
+    <p class="hint">Your own admin login is set in the .env file and is not listed here.</p>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function show(text, kind) {
+  const m = $("msg");
+  m.textContent = text || "";
+  m.className = text ? "on " + kind : "";
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  if (res.status === 401) { location.href = "/login"; return null; }
+  if (res.status === 403) { location.href = "/"; return null; }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Please check the details and try again.");
+  return body;
+}
+
+function jsonPost(url, data) {
+  return api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+}
+
+async function load() {
+  let users;
+  try { users = await api("/api/users"); } catch (e) { show(e.message, "error"); return; }
+  if (!users) return;
+  const box = $("list");
+  box.replaceChildren();
+  if (!users.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No users yet. Add the first one above.";
+    box.append(empty);
+  }
+  users.forEach(u => {
+    const row = document.createElement("div"); row.className = "user";
+    const name = document.createElement("div"); name.className = "name"; name.textContent = u.username;
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.textContent = u.questions + " question" + (u.questions === 1 ? "" : "s");
+    const reset = document.createElement("button"); reset.className = "btn ghost small"; reset.textContent = "Reset password";
+    reset.onclick = () => resetPassword(u);
+    const del = document.createElement("button"); del.className = "btn danger small"; del.textContent = "Delete";
+    del.onclick = () => removeUser(u);
+    row.append(name, meta, reset, del);
+    box.append(row);
+  });
+}
+
+$("addForm").onsubmit = async e => {
+  e.preventDefault();
+  show("");
+  $("addBtn").disabled = true;
+  try {
+    const out = await jsonPost("/api/users", { username: $("newName").value, password: $("newPass").value });
+    if (out) { show("User “" + out.username + "” created.", "ok"); $("addForm").reset(); }
+  } catch (err) { show(err.message, "error"); }
+  $("addBtn").disabled = false;
+  load();
+};
+
+async function resetPassword(u) {
+  const pw = prompt("New password for " + u.username + " (8+ characters):");
+  if (pw === null) return;
+  show("");
+  try {
+    if (await jsonPost("/api/users/" + u.id + "/password", { password: pw })) show("Password changed. " + u.username + " has been signed out.", "ok");
+  } catch (err) { show(err.message, "error"); }
+}
+
+async function removeUser(u) {
+  if (!confirm("Delete user “" + u.username + "” and all of their history? This cannot be undone.")) return;
+  show("");
+  try { if (await api("/api/users/" + u.id, { method: "DELETE" })) show("User deleted.", "ok"); }
+  catch (err) { show(err.message, "error"); }
+  load();
+}
+
+load();
+</script>
+</body>
+</html>

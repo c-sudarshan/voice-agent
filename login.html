@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Voice Q&amp;A Agent</title>
+<script>
+try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f4f6fb; --surface: #ffffff; --surface-2: #eef1f8; --text: #172033; --muted: #6b7690;
+    --border: #e1e6f0; --accent: #4f46e5; --accent-soft: #e9e8fd; --danger: #dc2626; --danger-soft: #fdecec;
+    --shadow: 0 8px 30px rgba(23, 32, 51, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1220; --surface: #171c2e; --surface-2: #1f2540; --text: #e8ecf8; --muted: #94a0bd;
+      --border: #2a3150; --accent: #7c85ff; --accent-soft: #232a55; --danger: #f87171; --danger-soft: #3a1e24;
+      --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1220; --surface: #171c2e; --surface-2: #1f2540; --text: #e8ecf8; --muted: #94a0bd;
+    --border: #2a3150; --accent: #7c85ff; --accent-soft: #232a55; --danger: #f87171; --danger-soft: #3a1e24;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+  .card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); padding: 28px 24px; }
+  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff; margin: 0 auto 12px;
+          background: linear-gradient(135deg, var(--accent), #8b5cf6); }
+  h1 { font-size: 1.25rem; text-align: center; margin: 0; }
+  p.sub { text-align: center; color: var(--muted); margin: 4px 0 20px; font-size: .92rem; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  input { width: 100%; padding: 12px 14px; font-size: 1rem; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 12px; font-size: 1rem; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #error { display: none; margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: .92rem; }
+  #error.on { display: block; }
+</style>
+</head>
+<body>
+  <form class="card" id="form">
+    <div class="logo" aria-hidden="true">🎙</div>
+    <h1>Voice Q&amp;A Agent</h1>
+    <p class="sub">Sign in to continue</p>
+
+    <label for="username">Username</label>
+    <input id="username" autocomplete="username" required autofocus>
+
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+
+    <button id="submit" type="submit">Sign in</button>
+    <div id="error" role="alert"></div>
+  </form>
+
+<script>
+const $ = id => document.getElementById(id);
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  $("error").classList.remove("on");
+  $("submit").disabled = true;
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("username").value, password: $("password").value }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || `Sign-in failed (${res.status})`);
+    window.location.href = "/";
+  } catch (err) {
+    $("error").textContent = err.message;
+    $("error").classList.add("on");
+    $("submit").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
