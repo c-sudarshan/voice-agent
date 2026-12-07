@@ -7,3 +7,4 @@ faster-whisper>=1.0
 google-genai>=1.0
 pytest>=8.0
 tzdata>=2024.1
+av>=14.0.0
